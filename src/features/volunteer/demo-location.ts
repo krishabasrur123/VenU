@@ -20,7 +20,7 @@ export class BrowserLocationError extends Error {
 }
 
 /** Gets the device's current position in the deployed web app (HTTPS required by browsers). */
-export function getBrowserLocation(timeout = 12_000): Promise<Coordinates> {
+export function getBrowserLocation(timeout = 6_000): Promise<Coordinates> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
     return Promise.reject(new BrowserLocationError('unsupported'));
   }
@@ -109,4 +109,35 @@ export async function findDemoVolunteers(client: SupabaseClient, input: DemoVolu
   if (error) throw error;
   if (!Array.isArray(data)) throw new Error('Invalid volunteer search response');
   return data.slice(0, 10).map(parseCandidate);
+}
+
+/** The middle of each venue, for a device that can't say where it is. */
+const VENUE_COORDINATES: Record<string, Coordinates> = {
+  sofi: { latitude: 33.9535, longitude: -118.3392 },
+  'crypto-arena': { latitude: 34.043, longitude: -118.2673 },
+  'intuit-dome': { latitude: 33.9451, longitude: -118.3431 },
+  'ucla-village': { latitude: 34.0712, longitude: -118.4515 },
+  'ucla-campus': { latitude: 34.0703, longitude: -118.4468 },
+};
+
+/**
+ * Demo volunteers near this device or, when it can't say where it is (location off, denied or too
+ * slow), near the venue the visitor picked. If that finds nobody either, the location error is thrown.
+ */
+export async function findNearbyDemoVolunteers(
+  client: SupabaseClient,
+  { venueId, ...search }: Omit<DemoVolunteerSearch, 'coordinates'> & { venueId: string },
+  locate: () => Promise<Coordinates> = getBrowserLocation,
+): Promise<DemoVolunteerCandidate[]> {
+  let coordinates: Coordinates;
+  try {
+    coordinates = await locate();
+  } catch (error) {
+    const venue = VENUE_COORDINATES[venueId];
+    if (!(error instanceof BrowserLocationError) || !venue) throw error;
+    const found = await findDemoVolunteers(client, { ...search, coordinates: venue });
+    if (found.length === 0) throw error;
+    return found;
+  }
+  return findDemoVolunteers(client, { ...search, coordinates });
 }

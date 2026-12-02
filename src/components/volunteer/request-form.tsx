@@ -14,7 +14,7 @@ import { AppLanguagePill } from '@/components/volunteer/app-language-pill';
 import { Colors, Face, Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { isolatedLanguageName, languageName } from '@/features/profile/options';
 import type { HelperAgePref, HelperGenderPref } from '@/features/profile/types';
-import { findDemoVolunteers, getBrowserLocation, BrowserLocationError } from '@/features/volunteer/demo-location';
+import { findNearbyDemoVolunteers, BrowserLocationError } from '@/features/volunteer/demo-location';
 import type { DemoVolunteerCandidate, HelpTypeId, RequestDraft, RequestState } from '@/features/volunteer/types';
 import { useWhereAmI } from '@/features/venue/current';
 import { meetPointFrom, meetSpotLabel, meetVenueName } from '@/features/volunteer/meet-point';
@@ -127,9 +127,8 @@ export function RequestForm({ visitorName, defaultLanguage, isGuest, helperGende
       setSearchingNearby(true);
       setError(null);
       try {
-        const coordinates = await getBrowserLocation();
-        const found = await findDemoVolunteers(supabase, {
-          coordinates,
+        const found = await findNearbyDemoVolunteers(supabase, {
+          venueId: location.venueId,
           helpTypes: request.helpTypes,
           language,
           genderPreference: helperGenderPref,
